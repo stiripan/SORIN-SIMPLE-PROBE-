@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SORIN SIMPLE PROBE + - Free Renishaw G-Code Generator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            max-width: 900px; 
+            margin: 20px auto; 
+            padding: 20px; 
+            background: #f0f4f8; 
+            color: #333; 
+        }
+        h1 { 
+            text-align: center; 
+            color: #1a73e8; 
+            font-weight: 700; 
+        }
+        form { 
+            background: #ffffff; 
+            padding: 30px; 
+            border-radius: 12px; 
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); 
+        }
+        label { 
+            display: block; 
+            margin: 15px 0 5px; 
+            font-weight: 500; 
+            color: #555; 
+        }
+        input, select { 
+            width: 100%; 
+            padding: 12px; 
+            margin-bottom: 15px; 
+            box-sizing: border-box; 
+            border: 1px solid #ddd; 
+            border-radius: 6px; 
+            font-size: 16px; 
+            transition: border-color 0.3s; 
+        }
+        input:focus, select:focus { 
+            border-color: #1a73e8; 
+            outline: none; 
+        }
+        button { 
+            background: #1a73e8; 
+            color: white; 
+            padding: 12px; 
+            border: none; 
+            width: 100%; 
+            cursor: pointer; 
+            font-size: 16px; 
+            font-weight: 500; 
+            border-radius: 6px; 
+            transition: background 0.3s; 
+        }
+        button:hover { 
+            background: #0d5bd9; 
+        }
+        #output { 
+            margin-top: 30px; 
+            background: #e8f0fe; 
+            padding: 20px; 
+            border-radius: 8px; 
+            white-space: pre-wrap; 
+            font-family: 'Courier New', monospace; 
+            border: 1px solid #d2e3fc; 
+        }
+        .sub-option { 
+            margin-left: 20px; 
+        }
+        #previewContainer { 
+            text-align: center; 
+            margin-bottom: 20px; 
+            background: #f9f9f9; 
+            padding: 15px; 
+            border-radius: 8px; 
+            border: 1px solid #eee; 
+        }
+        #previewImage { 
+            width: 250px; 
+            height: auto; 
+            border: 1px solid #ddd; 
+            border-radius: 6px; 
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05); 
+        }
+        .section-header { 
+            font-size: 18px; 
+            color: #1a73e8; 
+            margin-top: 25px; 
+            border-bottom: 1px solid #eee; 
+            padding-bottom: 10px; 
+        }
+        .tooltip { 
+            position: relative; 
+            display: inline-block; 
+            cursor: help; 
+        }
+        .tooltip .tooltiptext { 
+            visibility: hidden; 
+            width: 200px; 
+            background-color: #555; 
+            color: #fff; 
+            text-align: center; 
+            border-radius: 6px; 
+            padding: 8px; 
+            position: absolute; 
+            z-index: 1; 
+            bottom: 125%; 
+            left: 50%; 
+            margin-left: -100px; 
+            opacity: 0; 
+            transition: opacity 0.3s; 
+        }
+        .tooltip:hover .tooltiptext { 
+            visibility: visible; 
+            opacity: 1; 
+        }
+    </style>
+</head>
+<body>
+    <h1>SORIN SIMPLE PROBE +: Simple Renishaw Probing G-Code Builder</h1>
+    <p>Pick an area to probe, add options, and generate code. Copy-paste into your CNC! (Updated: High-quality diagrams from Renishaw resources for previews; select type to see larger image below.)</p>
+    
+    <form>
+        <div class="section-header">Probe Setup</div>
+        <label for="probeTool">Probe Tool Number (e.g., 1 for T1 H1): <span class="tooltip">?<span class="tooltiptext">The tool number for your probe in the machine.</span></span></label>
+        <input type="text" id="probeTool" value="1" required>
+        
+        <label for="probeType">Probe Area/Type: <span class="tooltip">?<span class="tooltiptext">Select the type of probing cycle; preview updates below.</span></span></label>
+        <select id="probeType">
+            <option value="surfaceZ">Z Surface (top face - P9811 Z)</option>
+            <option value="surfaceX">X Surface (side wall - P9811 X)</option>
+            <option value="surfaceY">Y Surface (side wall - P9811 Y)</option>
+            <option value="bore">Bore/Hole (internal dia - P9814 D)</option>
+            <option value="boss">Boss (external dia - P9814 D B1)</option>
+            <option value="pocket">Pocket/Slot (internal width - P9812 W)</option>
+            <option value="web">Web (external width - P9812 W B1)</option>
+            <option value="internalCorner">Internal Corner (P9818 X Y)</option>
+            <option value="externalCorner">External Corner (P9819 X Y)</option>
+            <option value="angledSurface">Angled Surface (P9821 A angle or vectored)</option>
+            <option value="corner">3-Side Corner (XY Z alignment)</option>
+        </select>
+        
+        <div id="previewContainer">
+            <label>Preview:</label>
+            <img id="previewImage" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQgHzkl0rLWhEIfIr36ftai4RN1MG9TkdR2oG74hov2ubiCOMov&s" alt="Selected Probe Type Preview">
+        </div>
+        
+        <div class="section-header">Cycle Parameters</div>
+        <label for="nominal">Nominal Value (e.g., Z0 surface, D1.0 bore/boss, W2.0 pocket/web, X0 Y0 corner, A45 angled): <span class="tooltip">?<span class="tooltiptext">Expected value for the feature (matches macro param).</span></span></label>
+        <input type="text" id="nominal" placeholder="e.g., Z0 or D1.0 or W2.0 or X0 Y0 or A45" required>
+        
+        <label for="position">Start Position (e.g., X2.0 Y2.0 Z0.5): <span class="tooltip">?<span class="tooltiptext">Safe starting point above/near the feature.</span></span></label>
+        <input type="text" id="position" placeholder="e.g., X2.0 Y2.0 Z0.5" required>
+        
+        <label for="depth">Depth/Overtravel (optional, e.g., Z-0.5 Q0.1): <span class="tooltip">?<span class="tooltiptext">Probe depth and safety overtravel for size features.</span></span></label>
+        <input type="text" id="depth" placeholder="e.g., Z-0.5 Q0.1 (default for size features)">
+        
+        <div class="section-header">Compensation Options</div>
+        <input type="checkbox" id="compD" name="options" value="compD"> Update D Offset (Dia Wear/Geometry - for bores/pockets/boss/web)<br>
+        <input type="text" id="toolNumD" class="sub-option" placeholder="Tool # for D (e.g., 5)" style="display:none; width:100%;"><br>
+        <input type="checkbox" id="compH" name="options" value="compH"> Update H Offset (Length - for Z surfaces)<br>
+        <input type="text" id="toolNumH" class="sub-option" placeholder="Tool # for H (e.g., 5)" style="display:none; width:100%;"><br>
+        <input type="checkbox" id="updateWork" name="options" value="updateWork"> Update Work Offset (e.g., G54 - S1)<br>
+        
+        <div class="section-header">Tolerance Options</div>
+        <input type="checkbox" id="tol" name="options" value="tol"> Add Tolerance (Stops + alarms/prints if out)<br>
+        <input type="text" id="tolValue" class="sub-option" placeholder="Tolerance (e.g., 0.005 for ±0.005)" style="display:none; width:100%;"><br>
+        <input type="checkbox" id="print" name="options" value="print"> Print Results (W2 for screen/RS232 - auto if tol)<br>
+        
+        <label for="feed">Probe Feed (F, e.g., 20.0): <span class="tooltip">?<span class="tooltiptext">Speed for probing moves (slow for accuracy).</span></span></label>
+        <input type="text" id="feed" value="20.0" required>
+        
+        <button type="button" onclick="generateCode()">Generate G-Code</button>
+    </form>
+    
+    <div id="output"></div>
+
+    <script>
+        const tolCheckbox = document.getElementById('tol');
+        const tolInput = document.getElementById('tolValue');
+        const compDCheckbox = document.getElementById('compD');
+        const toolDInput = document.getElementById('toolNumD');
+        const compHCheckbox = document.getElementById('compH');
+        const toolHInput = document.getElementById('toolNumH');
+        const probeTypeSelect = document.getElementById('probeType');
+        const previewImage = document.getElementById('previewImage');
+        
+        const imageMap = {
+            'surfaceZ': 'https://forums.autodesk.com/t5/image/serverpage/image-id/1254143iEBF6B6CFFA959CF5/image-size/large?v=v2&px=999',
+            'surfaceX': 'https://forums.autodesk.com/t5/image/serverpage/image-id/683986iE22860240F90D9A0?v=v2',
+            'surfaceY': 'https://forums.autodesk.com/t5/image/serverpage/image-id/683986iE22860240F90D9A0?v=v2',
+            'bore': 'https://www.haascnc.com/content/dam/haascnc/service/guides/how-to/wireless-intuitive-probe-system-(wips)---installation/Renishaw-OTS-Calibrate-Sensor-FA.png',
+            'boss': 'https://preview.redd.it/renishaw-4th-axis-measuring-cycle-v0-1qtdp4ckvtvc1.jpeg?auto=webp&s=a4dd07611a1d3532feea432f87961b0aee5b3f9a',
+            'pocket': 'https://www.renishaw.com/media/img/en/338957a0f91f403da608dfa073e88853.jpg',
+            'web': 'https://www.renishaw.com/media/img/gen/d8dd50a936134ae788617d00dab4dd9c.jpg',
+            'internalCorner': 'https://i.ytimg.com/vi/8Hnpl9QBxl0/maxresdefault.jpg',
+            'externalCorner': 'https://i.ytimg.com/vi/8Hnpl9QBxl0/maxresdefault.jpg',
+            'angledSurface': 'https://forums.autodesk.com/t5/image/serverpage/image-id/1097017i8D54C64880CDE92A/image-size/medium?v=v2&px=400',
+            'corner': 'https://www.haascnc.com/content/dam/haascnc/service/guides/how-to/wireless-intuitive-probe-system-(wips)---installation/Renishaw-OMP40-1-Align-Probe.png'
+        };
+        
+        tolCheckbox.addEventListener('change', () => {
+            tolInput.style.display = tolCheckbox.checked ? 'block' : 'none';
+        });
+        
+        compDCheckbox.addEventListener('change', () => {
+            toolDInput.style.display = compDCheckbox.checked ? 'block' : 'none';
+        });
+        
+        compHCheckbox.addEventListener('change', () => {
+            toolHInput.style.display = compHCheckbox.checked ? 'block' : 'none';
+        });
+        
+        probeTypeSelect.addEventListener('change', () => {
+            const selectedType = probeTypeSelect.value;
+            previewImage.src = imageMap[selectedType] || 'https://forums.autodesk.com/t5/image/serverpage/image-id/1254143iEBF6B6CFFA959CF5/image-size/large?v=v2&px=999';
+            previewImage.alt = selectedType.charAt(0).toUpperCase() + selectedType.slice(1) + ' Preview';
+        });
+        
+        function generateCode() {
+            const probeTool = document.getElementById('probeTool').value.trim() || '1';
+            const type = document.getElementById('probeType').value;
+            const nominal = document.getElementById('nominal').value.trim();
+            const position = document.getElementById('position').value.trim();
+            const feed = document.getElementById('feed').value.trim();
+            const depth = document.getElementById('depth').value.trim() || (['bore','boss','pocket','web','internalCorner','externalCorner','angledSurface'].includes(type) ? ' Z-0.5 Q0.1' : '');
+            if (!nominal || !position || !feed) {
+                alert('Please fill all required fields: Nominal, Position, Feed.');
+                return;
+            }
+            const tolVal = document.getElementById('tolValue').value.trim() || '0.005';
+            const tol = document.getElementById('tol').checked ? ` H${tolVal}` : '';
+            const print = document.getElementById('print').checked || document.getElementById('tol').checked ? ' W2' : '';
+            const updateWork = document.getElementById('updateWork').checked ? ' S1' : '';
+            
+            let comp = '';
+            let toolUsed = 'none';
+            if (['bore','boss','pocket','web'].includes(type) && document.getElementById('compD').checked) {
+                const toolD = document.getElementById('toolNumD').value.trim();
+                if (!toolD) {
+                    alert('Please enter a tool number for D offset.');
+                    return;
+                }
+                comp = ` T${toolD}`;
+                toolUsed = `D: ${toolD}`;
+            } else if (type.includes('surfaceZ') && document.getElementById('compH').checked) {
+                const toolH = document.getElementById('toolNumH').value.trim();
+                if (!toolH) {
+                    alert('Please enter a tool number for H offset.');
+                    return;
+                }
+                comp = ` T${toolH}`;
+                toolUsed = `H: ${toolH}`;
+            } else if (type === 'corner' && document.getElementById('compH').checked) {
+                const toolH = document.getElementById('toolNumH').value.trim();
+                if (!toolH) {
+                    alert('Please enter a tool number for H offset.');
+                    return;
+                }
+                comp = ` T${toolH}`;
+                toolUsed = `H for Z: ${toolH}`;
+            }
+            
+            alert(`Generating with: Probe Tool=${probeTool}, Type=${type}, Nominal=${nominal}, Position=${position}, Depth=${depth || 'none'}, Feed=${feed}, Comp=${comp || 'none'}, Tool=${toolUsed}, UpdateWork=${updateWork || 'none'}, Tol=${tol || 'none'}, Print=${print || 'none'}`);
+            
+            let macro = '';
+            let description = '';
+            
+            if (type.includes('surface')) {
+                description = `${type.toUpperCase().replace('SURFACE', 'Surface ')} Probe`;
+                macro = `G65 P9810 ${position} F1000\nG65 P9811 ${nominal}${comp}${updateWork}${tol}${print} F${feed}`;
+            } else if (type === 'bore') {
+                description = 'Bore/Hole Measure';
+                macro = `G65 P9810 ${position} F1000\nG65 P9814 ${nominal}${depth}${comp}${updateWork}${tol}${print} F${feed}`;
+            } else if (type === 'boss') {
+                description = 'Boss Measure';
+                macro = `G65 P9810 ${position} F1000\nG65 P9814 ${nominal} B1${depth}${comp}${updateWork}${tol}${print} F${feed}`;
+            } else if (type === 'pocket') {
+                description = 'Pocket/Slot Measure';
+                macro = `G65 P9810 ${position} F1000\nG65 P9812 ${nominal}${depth}${comp}${updateWork}${tol}${print} F${feed}`;
+            } else if (type === 'web') {
+                description = 'Web Measure';
+                macro = `G65 P9810 ${position} F1000\nG65 P9812 ${nominal} B1${depth}${comp}${updateWork}${tol}${print} F${feed}`;
+            } else if (type === 'internalCorner') {
+                description = 'Internal Corner Measure';
+                macro = `G65 P9810 ${position} F1000\nG65 P9818 ${nominal}${depth}${updateWork}${tol}${print} F${feed}`;
+            } else if (type === 'externalCorner') {
+                description = 'External Corner Measure';
+                macro = `G65 P9810 ${position} F1000\nG65 P9819 ${nominal}${depth}${updateWork}${tol}${print} F${feed}`;
+            } else if (type === 'angledSurface') {
+                description = 'Angled Surface Measure';
+                macro = `G65 P9810 ${position} F1000\nG65 P9821 ${nominal}${depth}${updateWork}${tol}${print} F${feed}`;
+            } else if (type === 'corner') {
+                description = '3-Side Corner Alignment';
+                macro = `G65 P9810 ${position} F1000\n` +
+                        `G65 P9811 Z0${comp}${updateWork}${tol}${print} F${feed}\n` +
+                        `G65 P9810 X1.5 Y2.0\nG65 P9811 X0${updateWork}${tol}${print} F${feed}\n` +
+                        `G65 P9810 X2.0 Y1.5\nG65 P9811 Y0${updateWork}${tol}${print} F${feed}`;
+            }
+            
+            const fullProgram = `%O1000 (${description} - Generated by SORIN SIMPLE PROBE +)\n` +
+                                `G90 G94 G17 G40 G49 G80\nT${probeTool} M6\nG54\nG00 G53 Z0.\nG43 H${probeTool} Z2.0\nS500 M03\nG65 P9832\n` +
+                                `${macro}\nG65 P9810 Z2.0 F1000\nG65 P9833\nM05\nG91 G28 Z0.\nG90 G53 G00 Z0.\nM30\n%`;
+            
+            document.getElementById('output').innerHTML = `<strong>Generated G-Code:</strong>\n${fullProgram}`;
+        }
+    </script>
+</body>
+</html>
